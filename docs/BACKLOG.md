@@ -244,3 +244,17 @@ remote host, network path, wrong port and same-host outside-alias paths.
 Original oracle must pass on corrected Git snapshot; owner execution is not
 independent closure. Parent re-review remains required. Earlier report/tests
 belong to the superseded head; new correction evidence is kept separately.
+
+## P1 — Hidden post attachments falsely accepted by diagnostics (Nov29)
+
+New product fix stacked on independently accepted PR27 `9cee53a`. Public
+public_post_asset rejects dot-leading attachment filenames, but diagnostics
+accepted an existing `.hidden.png` after its static-file check rejected it.
+Now report these broken image/link targets using the existing missing issue,
+without changing public routing or MIME policy. Isolated regression compares
+the actual public helper with diagnostics, including encoded dots, explicit
+and default language, nested installs, ordinary names and draft controls.
+Nov27–29 test/docs follow-ups remain preserved separately, not integrated.
+Remaining: stacked PR review/integration; MIME validation and slug-length
+alignment are separate possible review topics, not fixed here.
+PR27 parent acceptance supersedes earlier pending-review notes.

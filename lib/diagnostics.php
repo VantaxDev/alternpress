@@ -278,7 +278,8 @@ final class AP_Diagnostics
             $prefix = 'content/' . $language . '/post/' . $match[1];
             $document = $this->documents[$prefix . '/index.md'] ?? null;
             if (!$document || !ap_published($document['meta'])) return false;
-            return empty($match[2]) || (isset($this->files[$prefix . '/' . $match[2]]) && is_readable($this->files[$prefix . '/' . $match[2]]));
+            // Public article attachments cannot have hidden filenames.
+            return empty($match[2]) || (!str_starts_with($match[2], '.') && isset($this->files[$prefix . '/' . $match[2]]) && is_readable($this->files[$prefix . '/' . $match[2]]));
         }
         return false;
     }
