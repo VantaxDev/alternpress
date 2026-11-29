@@ -258,3 +258,12 @@ Nov27–29 test/docs follow-ups remain preserved separately, not integrated.
 Remaining: stacked PR review/integration; MIME validation and slug-length
 alignment are separate possible review topics, not fixed here.
 PR27 parent acceptance supersedes earlier pending-review notes.
+
+### Local attachment-anchor regression follow-up (Nov30)
+
+Test-only candidate based on PR28 `c42d375`, not another runtime fix. Adds112
+checks for Markdown download anchors: hidden, double-dot-leading and encoded
+hidden names, visible controls, default/explicit language and root/nested base.
+Checks public-helper parity, exact source/URL and missing_link rather than
+missing_image classification. Existing image/draft checks remain (182 total).
+No MIME/slug policy change; review/integration remains separate.
