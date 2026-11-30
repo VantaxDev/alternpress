@@ -267,3 +267,9 @@ hidden names, visible controls, default/explicit language and root/nested base.
 Checks public-helper parity, exact source/URL and missing_link rather than
 missing_image classification. Existing image/draft checks remain (182 total).
 No MIME/slug policy change; review/integration remains separate.
+
+### Attachment review guide (Dec01)
+
+See [the exact 182-assertion inventory](diagnostics-attachment-review.md) for
+PR28 and the Nov30 test-only follow-up, reproduction and explicit limitations.
+Documentation only; no runtime, MIME or slug policy changes.
