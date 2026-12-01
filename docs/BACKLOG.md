@@ -273,3 +273,14 @@ No MIME/slug policy change; review/integration remains separate.
 See [the exact 182-assertion inventory](diagnostics-attachment-review.md) for
 PR28 and the Nov30 test-only follow-up, reproduction and explicit limitations.
 Documentation only; no runtime, MIME or slug policy changes.
+
+## P2 — Discovery revalidation avoids redundant transfers (Dec01)
+
+Sitemap/robots/llms/JSON-LD endpoints compared If-None-Match as a whole string,
+so weak validators and matching validator lists needlessly transferred the
+full document. Reuse the existing bounded cache ETag matcher for GET/HEAD;
+nonmatching tags still return fresh bytes. No discovery content, indexing or
+publication policy change. HTTP regression covers six endpoints, strong/weak/
+list/wildcard validators, stale tags and invalid lowercase weak markers.
+Based on Dec01 docs1518804 → Nov30 test330d51c → PR28c42d375; those changes
+are dependencies, not new runtime improvements. No deployment implied.
