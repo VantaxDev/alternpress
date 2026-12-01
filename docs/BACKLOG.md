@@ -284,3 +284,11 @@ publication policy change. HTTP regression covers six endpoints, strong/weak/
 list/wildcard validators, stale tags and invalid lowercase weak markers.
 Based on Dec01 docs1518804 → Nov30 test330d51c → PR28c42d375; those changes
 are dependencies, not new runtime improvements. No deployment implied.
+
+### Local discovery regression follow-up (Dec02)
+
+Test-only follow-up on PR29 head `41e6a2b`: stale HEAD requests preserve the
+current ETag without a body across all six discovery endpoints. Disabled-index
+responses retain X-Robots-Tag on weak GET/HEAD revalidation and stale GETs,
+including robots and both language sitemaps. No runtime/policy changes; this
+coverage does not claim integration, deployment or broader HTTP conformance.
