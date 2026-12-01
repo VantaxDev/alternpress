@@ -297,7 +297,8 @@ function ap_discovery_dispatch(string $path): void {
     header('X-Content-Type-Options: nosniff');
     $etag = '"' . hash('sha256', $body) . '"';
     header('ETag: ' . $etag);
-    if (($_SERVER['HTTP_IF_NONE_MATCH'] ?? '') === $etag) { http_response_code(304); exit; }
+    if (in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)
+        && ap_page_cache_etag_matches((string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? ''), $etag)) { http_response_code(304); exit; }
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'HEAD') echo $body;
     exit;
 }

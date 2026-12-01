@@ -53,9 +53,9 @@ require __DIR__.'/site/index.php';
     log = open(Path(directory) / 'server.log', 'w')
     server = subprocess.Popen(['php', '-d', 'display_errors=0', '-S', '127.0.0.1:' + str(port), '-t', str(root), str(router)], stdout=log, stderr=log)
 
-    def request(path):
+    def request(path, headers=None, method=None):
         try:
-            with urllib.request.urlopen(base + '/installed' + path, timeout=15) as response:
+            with urllib.request.urlopen(urllib.request.Request(base + '/installed' + path, headers=headers or {}, method=method), timeout=15) as response:
                 return response.status, response.read().decode('utf-8'), response.headers, response.url
         except urllib.error.HTTPError as error:
             return error.code, error.read().decode('utf-8'), error.headers, error.url
@@ -77,6 +77,20 @@ require __DIR__.'/site/index.php';
             expect(headers.get('Set-Cookie') is None, 'discovery endpoint avoids visitor cookies: ' + path)
             cache = headers.get('Cache-Control', '')
             expect('no-cache' in cache or 'no-store' in cache or ('max-age=0' in cache and 'must-revalidate' in cache), 'discovery response requires freshness: ' + path)
+        # Revalidation must recognize weak/list validators, not only exact strings.
+        for path, (original, response_headers) in responses.items():
+            etag = response_headers['ETag']
+            for validator in [etag, 'W/' + etag, '"stale", W/' + etag, '*']:
+                for method in ['GET', 'HEAD']:
+                    status, body, headers, _ = request(path, {'If-None-Match': validator}, method)
+                    expect(status == 304 and body == '' and headers.get('ETag') == etag,
+                           'matching validator avoids transfer: ' + path + ' ' + method + ' ' + validator)
+            status, body, _, _ = request(path, {'If-None-Match': etag}, 'POST')
+            expect(status == 200 and body == original, 'non GET/HEAD never receives 304: ' + path)
+            status, body, _, _ = request(path, {'If-None-Match': '"stale"'})
+            expect(status == 200 and body == original, 'stale validator receives full body: ' + path)
+            status, body, _, _ = request(path, {'If-None-Match': 'w/' + etag})
+            expect(status == 200 and body == original, 'invalid lowercase weak marker does not match: ' + path)
         sitemap_ns = {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9', 'x': 'http://www.w3.org/1999/xhtml'}
         index = ET.fromstring(responses['/sitemap.xml'][0])
         expect(index.tag == '{http://www.sitemaps.org/schemas/sitemap/0.9}sitemapindex', 'sitemap index is valid namespaced XML')
@@ -97,7 +111,9 @@ require __DIR__.'/site/index.php';
         # Editing a published source in the same second must affect every route.
         article.write_text(article.read_text(encoding='utf-8').replace('status: published', 'status: draft'), encoding='utf-8')
         for path in ['/sitemap-it.xml', '/llms.txt', '/knowledge-graph.jsonld']:
-            expect('/it/post/discovery-public' not in request(path)[1], 'HTTP discovery immediately removes withdrawn article: ' + path)
+            status, body, headers, _ = request(path, {'If-None-Match': responses[path][1]['ETag']})
+            expect(status == 200 and headers.get('ETag') != responses[path][1]['ETag'], 'changed content invalidates old ETag: ' + path)
+            expect('/it/post/discovery-public' not in body, 'HTTP discovery immediately removes withdrawn article: ' + path)
         settings(False)
         for path in ['/sitemap.xml', '/sitemap-it.xml', '/knowledge-graph.jsonld', '/llms.txt']:
             status, body, headers, _ = request(path)

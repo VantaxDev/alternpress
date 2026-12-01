@@ -53,6 +53,23 @@ try {
         }
         attachment_check(file_get_contents($dir . '/' . $name) === $png, 'Diagnostics never mutates attachment');
     }
+    // Anchors use missing_link, not missing_image; keep the public-helper oracle.
+    foreach (['.hidden.png', '..hidden.png', '%2ehidden.png', '%2Ehidden.png', 'photo.png', 'photo.extra.png'] as $name) {
+        $public = public_post_asset(AP_ROOT . '/content/it', 'target', $name) !== null;
+        foreach (['', '/installed'] as $base) {
+            foreach (['/it/post/target/', '/post/target/'] as $route) {
+                $url = $base . $route . $name;
+                file_put_contents(AP_ROOT . '/content/it/home/index.md', '[download](' . $url . ')');
+                $report = ap_diagnostics(['root' => AP_ROOT, 'base_path' => $base]);
+                attachment_check($report['complete'], 'Anchor inventory complete');
+                attachment_check($report['summary']['missing_links'] === ($public ? 0 : 1), 'Anchor matches public helper: ' . $url);
+                $issues = array_values(array_filter($report['issues'], static fn($issue) => $issue['code'] === 'missing_link'));
+                attachment_check(count($issues) === ($public ? 0 : 1), 'Anchor issue type');
+                attachment_check(count(array_filter($report['issues'], static fn($issue) => $issue['code'] === 'missing_image')) === 0, 'Anchor is not an image');
+                if (!$public) attachment_check($issues[0]['url'] === $url && $issues[0]['path'] === 'content/it/home/index.md', 'Exact anchor source/URL');
+            }
+        }
+    }
     foreach (['%2ehidden.png', '%2Ehidden.png'] as $encoded) {
         $url = '/it/post/target/' . $encoded;
         attachment_check(public_post_asset(AP_ROOT . '/content/it', 'target', $encoded) === null, 'Public encoded hidden guard');
