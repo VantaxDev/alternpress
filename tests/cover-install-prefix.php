@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
-require dirname(__DIR__) . '/lib/bootstrap.php';
+define('AP_LIBRARY', true);
+require dirname(__DIR__) . '/index.php';
 $before = $AP_CONFIG;
 $checks = 0;
 try {
