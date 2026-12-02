@@ -284,3 +284,20 @@ publication policy change. HTTP regression covers six endpoints, strong/weak/
 list/wildcard validators, stale tags and invalid lowercase weak markers.
 Based on Dec01 docs1518804 → Nov30 test330d51c → PR28c42d375; those changes
 are dependencies, not new runtime improvements. No deployment implied.
+
+### Local discovery regression follow-up (Dec02)
+
+Test-only follow-up on PR29 head `41e6a2b`: stale HEAD requests preserve the
+current ETag without a body across all six discovery endpoints. Disabled-index
+responses retain X-Robots-Tag on weak GET/HEAD revalidation and stale GETs,
+including robots and both language sitemaps. No runtime/policy changes; this
+coverage does not claim integration, deployment or broader HTTP conformance.
+
+## P2 — Preserve already-prefixed cover URLs (Dec02)
+
+In nested installations, cover `/blog/media/photo.jpg` became
+`/blog/blog/media/photo.jpg`. Match the existing Markdown rewrite's segment-aware
+prefix handling in ap_image_url, preserving ordinary root paths, relative post
+attachments, @media and absolute HTTP URLs. Test root/nested bases, both
+languages, boundary lookalikes, query/fragments and rewrite idempotence.
+Based on cron testcc23a01 after PR29; both are pre-existing, not today's fix.

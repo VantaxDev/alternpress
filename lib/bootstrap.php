@@ -157,7 +157,10 @@ require_once __DIR__ . '/publication.php';
 function ap_image_url(string $value, string $language, string $id): string {
     if (preg_match('/\A@media\/([a-f0-9]{32}\.(?:jpg|png|webp))\z/', $value, $m)) return ap_url('/media/' . $m[1]);
     if (preg_match('#\Ahttps?://#i', $value)) return $value;
-    if (str_starts_with($value, '/') && !str_starts_with($value, '//')) return ap_url($value);
+    if (str_starts_with($value, '/') && !str_starts_with($value, '//')) {
+        // Cover URLs may already include the installation prefix, like Markdown URLs.
+        return ap_base() !== '' && ($value === ap_base() || str_starts_with($value, ap_base() . '/')) ? $value : ap_url($value);
+    }
     return language_url($language, '/post/' . $id . '/' . rawurlencode(basename($value)));
 }
 function ap_rewrite_html(string $html): string {

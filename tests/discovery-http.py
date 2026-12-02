@@ -91,6 +91,9 @@ require __DIR__.'/site/index.php';
             expect(status == 200 and body == original, 'stale validator receives full body: ' + path)
             status, body, _, _ = request(path, {'If-None-Match': 'w/' + etag})
             expect(status == 200 and body == original, 'invalid lowercase weak marker does not match: ' + path)
+            status, body, headers, _ = request(path, {'If-None-Match': '"stale"'}, 'HEAD')
+            expect(status == 200 and body == '' and headers.get('ETag') == etag,
+                   'stale HEAD keeps current validator without body: ' + path)
         sitemap_ns = {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9', 'x': 'http://www.w3.org/1999/xhtml'}
         index = ET.fromstring(responses['/sitemap.xml'][0])
         expect(index.tag == '{http://www.sitemaps.org/schemas/sitemap/0.9}sitemapindex', 'sitemap index is valid namespaced XML')
@@ -122,6 +125,20 @@ require __DIR__.'/site/index.php';
                 expect(len(ET.fromstring(body)) == 0, 'noindex XML contains no discovery entries: ' + path)
             elif path.endswith('.jsonld'):
                 expect(json.loads(body)['@graph'] == [], 'noindex graph is empty')
+        # Disabled indexing still supports revalidation without losing its policy.
+        for path in responses:
+            status, original, fresh_headers, _ = request(path)
+            etag = fresh_headers['ETag']
+            expect(status == 200 and 'noindex' in fresh_headers.get('X-Robots-Tag', ''),
+                   'noindex policy includes every discovery route: ' + path)
+            for method in ['GET', 'HEAD']:
+                status, body, headers, _ = request(path, {'If-None-Match': 'W/' + etag}, method)
+                expect(status == 304 and body == '' and headers.get('ETag') == etag
+                       and 'noindex' in headers.get('X-Robots-Tag', ''),
+                       'noindex weak revalidation retains policy: ' + path + ' ' + method)
+            status, body, headers, _ = request(path, {'If-None-Match': '"stale"'})
+            expect(status == 200 and body == original and 'noindex' in headers.get('X-Robots-Tag', ''),
+                   'noindex stale validator retains body and policy: ' + path)
         expect('Disallow: /' in request('/robots.txt')[1], 'noindex robots blocks crawlers')
         print(str(checks) + ' discovery HTTP checks passed.')
     finally:
