@@ -292,3 +292,12 @@ current ETag without a body across all six discovery endpoints. Disabled-index
 responses retain X-Robots-Tag on weak GET/HEAD revalidation and stale GETs,
 including robots and both language sitemaps. No runtime/policy changes; this
 coverage does not claim integration, deployment or broader HTTP conformance.
+
+## P2 — Preserve already-prefixed cover URLs (Dec02)
+
+In nested installations, cover `/blog/media/photo.jpg` became
+`/blog/blog/media/photo.jpg`. Match the existing Markdown rewrite's segment-aware
+prefix handling in ap_image_url, preserving ordinary root paths, relative post
+attachments, @media and absolute HTTP URLs. Test root/nested bases, both
+languages, boundary lookalikes, query/fragments and rewrite idempotence.
+Based on cron testcc23a01 after PR29; both are pre-existing, not today's fix.
