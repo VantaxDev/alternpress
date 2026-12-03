@@ -52,6 +52,12 @@ function ap_base(): string {
     return PHP_SAPI === 'cli' ? '' : rtrim($base, '/');
 }
 function ap_url(string $path = '/'): string { return ap_base() . '/' . ltrim($path, '/'); }
+/** Match the installation against URL path segments, not query or fragment. */
+function ap_has_install_prefix(string $url, string $base): bool {
+    if ($base === '') return false;
+    $path = substr($url, 0, strcspn($url, '?#'));
+    return $path === $base || str_starts_with($path, $base . '/');
+}
 function ap_canonical_url(string $language, string $relativePath = '/'): string {
     $configured = (string) ap_config('site_url');
     if ($configured === '') return SITE_ORIGIN . language_url($language, $relativePath);
@@ -61,7 +67,7 @@ function ap_custom_css(): string {
     return preg_replace_callback('~url\(\s*([\'\"]?)(/[^)\'\"]*)\1\s*\)~i', static function(array $m): string {
         $path = trim($m[2]);
         // A network-path URL has an authority, not an installation-relative path.
-        if (!str_starts_with($path, '//') && ap_base() !== '' && $path !== ap_base() && !str_starts_with($path, ap_base() . '/')) $path = ap_url($path);
+        if (!str_starts_with($path, '//') && !ap_has_install_prefix($path, ap_base())) $path = ap_url($path);
         return 'url(' . $m[1] . $path . $m[1] . ')';
     }, (string) ap_config('custom_css')) ?? '';
 }
@@ -159,7 +165,7 @@ function ap_image_url(string $value, string $language, string $id): string {
     if (preg_match('#\Ahttps?://#i', $value)) return $value;
     if (str_starts_with($value, '/') && !str_starts_with($value, '//')) {
         // Cover URLs may already include the installation prefix, like Markdown URLs.
-        return ap_base() !== '' && ($value === ap_base() || str_starts_with($value, ap_base() . '/')) ? $value : ap_url($value);
+        return ap_has_install_prefix($value, ap_base()) ? $value : ap_url($value);
     }
     return language_url($language, '/post/' . $id . '/' . rawurlencode(basename($value)));
 }
@@ -167,7 +173,7 @@ function ap_rewrite_html(string $html): string {
     return preg_replace_callback('/\b(href|src)="([^"]*)"/', static function(array $m): string {
         $url = html_entity_decode($m[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
         if (preg_match('/\A@media\/([a-f0-9]{32}\.(?:jpg|png|webp))\z/', $url, $media)) $url = ap_url('/media/' . $media[1]);
-        elseif (str_starts_with($url, '/') && !str_starts_with($url, '//') && ap_base() !== '' && $url !== ap_base() && !str_starts_with($url, ap_base() . '/')) $url = ap_url($url);
+        elseif (str_starts_with($url, '/') && !str_starts_with($url, '//') && !ap_has_install_prefix($url, ap_base())) $url = ap_url($url);
         return $m[1] . '="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '"';
     }, $html) ?? $html;
 }

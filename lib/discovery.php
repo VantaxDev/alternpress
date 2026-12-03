@@ -154,7 +154,7 @@ function ap_discovery_document_nodes(array $document, bool $compact = false): ar
         if (str_starts_with($image, '/') && !str_starts_with($image, '//')) {
             // Media paths use the installation folder; canonical URLs may use a different folder.
             $base = ap_base();
-            if ($base !== '' && ($image === $base || str_starts_with($image, $base . '/'))) $image = substr($image, strlen($base));
+            if (ap_has_install_prefix($image, $base)) $image = substr($image, strlen($base));
             $image = ap_discovery_url($image);
         }
         if (ap_discovery_http_url($image)) $article['image'] = $image;
