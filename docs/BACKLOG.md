@@ -301,3 +301,13 @@ prefix handling in ap_image_url, preserving ordinary root paths, relative post
 attachments, @media and absolute HTTP URLs. Test root/nested bases, both
 languages, boundary lookalikes, query/fragments and rewrite idempotence.
 Based on cron testcc23a01 after PR29; both are pre-existing, not today's fix.
+
+
+## P2 — Installation-root URLs with a query or fragment
+
+A nested installation rewrote a Markdown link such as `/blog?view=latest`
+to `/blog/blog?view=latest`. Compare only the path when deciding whether a
+URL already has the installation prefix. Root and nested installs, fragment
+links, similarly named paths and query bytes are covered. The same comparison
+keeps cover, JSON-LD and trusted CSS paths consistent; the external-resource
+policy is unchanged. No site or cache rollout is implied.
