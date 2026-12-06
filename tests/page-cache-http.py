@@ -155,9 +155,12 @@ require __DIR__.'/site/index.php';
             expect(status == 200 and head == b'' and head_headers.get('ETag') == representation_headers.get('ETag') and head_headers.get('Content-Encoding') == representation_headers.get('Content-Encoding'), 'HEAD preserves ' + coding + ' headers without a body')
             expect(int(head_headers.get('Content-Length', '-1')) == len(representation), 'HEAD reports ' + coding + ' representation length')
             etag = representation_headers.get('ETag')
-            for condition in [etag, 'W/' + etag, '"other-tag", ' + etag, '*']:
+            for condition in [etag, 'W/' + etag, '"other-tag", ' + etag, '"older,opaque", W/' + etag, '*']:
                 status, conditional, conditional_headers = request(encoding=coding, extra={'If-None-Match': condition})
                 expect(status == 304 and conditional == b'' and conditional_headers.get('ETag') == etag, 'conditional ' + coding + ' request returns a bodyless 304')
+            status, fresh, fresh_headers = request(encoding=coding, extra={'If-None-Match': '"older,*,opaque"'})
+            expect(status == 200 and fresh == representation and fresh_headers.get('ETag') == etag,
+                   'nonmatching opaque tag keeps the full ' + coding + ' representation')
         status, _, headers = request(encoding='br', extra={'If-None-Match': identity_etag})
         expect(status == 200 and headers.get('Content-Encoding') == 'br', 'identity validator cannot falsely validate Brotli bytes')
 

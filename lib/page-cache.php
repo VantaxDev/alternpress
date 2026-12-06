@@ -133,13 +133,20 @@ function ap_page_cache_encoding(?string $header, array $available): ?string {
 
 function ap_page_cache_etag_matches(string $header, string $etag): bool {
     if (strlen($header) > 8192) return false;
-    foreach (explode(',', $header) as $candidate) {
-        $candidate = trim($candidate);
-        if ($candidate === '*') return true;
-        if (str_starts_with($candidate, 'W/')) $candidate = substr($candidate, 2);
-        if (hash_equals($etag, $candidate)) return true;
+    $header = trim($header, " \t");
+    if ($header === '*') return true;
+    $length = strlen($header);
+    $matched = false;
+    // RFC 9110: an opaque tag can contain commas; only unquoted commas
+    // delimit list members. Ignore empty members and compare tags weakly.
+    for ($offset = 0; $offset < $length; $offset += strlen($token[0])) {
+        if (preg_match('/\G[ \t]*,/', $header, $token, 0, $offset) === 1) continue;
+        if (preg_match('/\G[ \t]*(?:W\/)?("[\x21\x23-\x7e\x80-\xff]*")[ \t]*(?:,|\z)/', $header, $token, 0, $offset) !== 1) {
+            return false;
+        }
+        $matched = $matched || hash_equals($etag, $token[1]);
     }
-    return false;
+    return $matched;
 }
 
 function ap_page_cache_manifest(string $key, string $fingerprint): ?array {
