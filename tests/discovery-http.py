@@ -85,6 +85,13 @@ require __DIR__.'/site/index.php';
                     status, body, headers, _ = request(path, {'If-None-Match': validator}, method)
                     expect(status == 304 and body == '' and headers.get('ETag') == etag,
                            'matching validator avoids transfer: ' + path + ' ' + method + ' ' + validator)
+            for method in ['GET', 'HEAD']:
+                status, body, headers, _ = request(path, {'If-None-Match': '"older,opaque", W/' + etag}, method)
+                expect(status == 304 and body == '' and headers.get('ETag') == etag,
+                       'opaque comma in a stale tag preserves the current match: ' + path + ' ' + method)
+                status, body, headers, _ = request(path, {'If-None-Match': '"older,*,opaque"'}, method)
+                expect(status == 200 and body == (original if method == 'GET' else '') and headers.get('ETag') == etag,
+                       'quoted wildcard is not a wildcard validator: ' + path + ' ' + method)
             status, body, _, _ = request(path, {'If-None-Match': etag}, 'POST')
             expect(status == 200 and body == original, 'non GET/HEAD never receives 304: ' + path)
             status, body, _, _ = request(path, {'If-None-Match': '"stale"'})

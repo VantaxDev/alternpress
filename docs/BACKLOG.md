@@ -311,3 +311,10 @@ URL already has the installation prefix. Root and nested installs, fragment
 links, similarly named paths and query bytes are covered. The same comparison
 keeps cover, JSON-LD and trusted CSS paths consistent; the external-resource
 policy is unchanged. No site or cache rollout is implied.
+
+## P2 — Parse conditional request tags as quoted values
+
+Cache and discovery responses now treat commas inside quoted entity tags as
+data, not separators. A standalone wildcard and normal weak/list matching
+still work; malformed fields get the fresh response. Header size remains
+bounded at 8192 bytes. Generated tags and content are unchanged.
