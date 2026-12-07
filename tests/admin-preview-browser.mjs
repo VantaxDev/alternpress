@@ -1,0 +1,119 @@
+// Run with: node tests/admin-preview-browser.mjs (CHROMIUM may select the binary).
+// Exercise the production editor JS in a real browser with controlled responses.
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const fixture = mkdtempSync(join(tmpdir(), 'alternpress-preview-'));
+try {
+  copyFileSync(new URL('../assets/admin.js', import.meta.url), join(fixture, 'admin.js'));
+  const panes = ['it', 'en'].map(lang => `
+    <button type="button" data-tab="${lang}">${lang}</button>
+    <section data-panel="${lang}">
+      <button type="button" data-preview="${lang}" aria-controls="preview-${lang}" aria-expanded="false">Anteprima ↗</button>
+      <small role="status" data-preview-status="${lang}"></small>
+      <button type="button" data-format="bold" data-language="${lang}">B</button>
+      <textarea id="body-${lang}">Original ${lang}</textarea>
+      <div id="preview-${lang}" data-preview-panel="${lang}" hidden></div>
+    </section>`).join('');
+  const page = join(fixture, 'test.html');
+  writeFileSync(page, `<!doctype html><meta charset="utf-8"><title>Editor preview regression</title>
+  <body data-ui="it" data-endpoint="/admin/?ui=it" data-csrf="synthetic">
+    <form data-editor>${panes}<span data-save-status></span></form>
+    <pre id="result" data-result="pending"></pre>
+    <script src="admin.js"></script>
+    <script src="test.js"></script>
+  </body>`);
+  writeFileSync(join(fixture, 'test.js'), `
+    const result = document.getElementById('result');
+    const select = (attr, lang) => document.querySelector('[data-' + attr + '="' + lang + '"]');
+    const button = lang => select('preview', lang);
+    const panel = lang => select('preview-panel', lang);
+    const status = lang => select('preview-status', lang);
+    const body = lang => document.getElementById('body-' + lang);
+    const requests = [];
+    const scrolled = [];
+    Element.prototype.scrollIntoView = function () { scrolled.push(this.id); };
+    // Deliberately ignore abort in the transport: a late response must still
+    // be harmless if it was already in flight or had begun decoding.
+    window.fetch = (url, args) => new Promise(resolve => {
+      requests.push({url, args, complete(html, ok = true) {
+        resolve({ok, json: async () => ok ? {html} : {error:html}});
+      }});
+    });
+    const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+    function edit(lang, value) {
+      body(lang).value = value;
+      body(lang).dispatchEvent(new Event('input', {bubbles:true}));
+    }
+    let count = 0;
+    function check(value, label) {
+      if (!value) throw Error(label);
+      count += 1;
+    }
+    (async () => {
+      button('it').click();
+      edit('it', 'Latest draft');
+      requests[0].complete('<p>Obsolete snapshot</p>');
+      await tick();
+      check(panel('it').hidden && !panel('it').textContent.includes('Obsolete'), 'editing while loading must not render obsolete Markdown');
+      check(requests[0].args.signal.aborted && status('it').textContent.includes('Riapri'), 'editing signals cancellation and explains how to refresh');
+
+      button('it').click();
+      check(requests[1].url === '/admin/?ui=it' && requests[1].args.body.get('body') === 'Latest draft'
+        && requests[1].args.body.get('csrf') === 'synthetic' && requests[1].args.body.get('action') === 'preview'
+        && requests[1].args.credentials === 'same-origin', 'opening again previews only current Markdown through the same endpoint');
+      check(!panel('it').hidden && panel('it').getAttribute('aria-busy') === 'true'
+        && button('it').getAttribute('aria-expanded') === 'true' && status('it').textContent.includes('Generazione'), 'loading state is visible and accessible');
+      button('it').click();
+      check(requests[1].args.signal.aborted && panel('it').hidden && button('it').getAttribute('aria-expanded') === 'false', 'the user can close while waiting');
+      button('it').click();
+      requests[2].complete('<strong>Newest preview</strong>');
+      requests[1].complete('<p>Wrong preview</p>');
+      await tick();
+      check(panel('it').querySelector('strong')?.textContent === 'Newest preview' &&
+        !panel('it').hasAttribute('aria-busy') && status('it').textContent === '', 'late results never replace a newer successful preview');
+
+      document.querySelector('[data-language="it"][data-format="bold"]').click();
+      check(panel('it').hidden && panel('it').textContent === ''
+        && document.querySelector('[data-save-status]').textContent === 'Modifiche non salvate.', 'toolbar edits invalidate the preview and still mark the draft unsaved');
+      check(requests.length === 3, 'edits never call the server automatically');
+
+      button('it').click();
+      select('tab', 'en').click();
+      button('en').click();
+      scrolled.length = 0;
+      requests[3].complete('<p>Italian</p>');
+      await tick();
+      check(scrolled.length === 0 && panel('it').textContent === 'Italian'
+        && panel('en').getAttribute('aria-busy') === 'true', 'other-language responses do not move the viewport or disturb the active preview');
+      requests[4].complete('Try again', false);
+      await tick();
+      check(panel('en').hidden && status('en').textContent === 'Try again' &&
+        button('en').getAttribute('aria-expanded') === 'false', 'errors stay visible and allow a one-click retry');
+      button('en').click();
+      requests[5].complete('<p>English</p>');
+      await tick();
+      check(!panel('en').hidden && panel('en').textContent === 'English' && panel('it').textContent === 'Italian', 'retry succeeds without changing the other language');
+      button('en').click();
+      check(panel('en').hidden && panel('en').textContent === '' && status('en').textContent === '', 'closing a finished preview leaves no stale content');
+      result.textContent = count + ' browser checks passed';
+      result.dataset.result = 'pass';
+    })().catch(error => {
+      result.textContent = error.message;
+      result.dataset.result = 'fail';
+    });
+  `);
+  const html = execFileSync(process.env.CHROMIUM || 'chromium', [
+    '--headless', '--disable-background-networking', '--no-first-run',
+    '--user-data-dir=' + join(fixture, 'profile'), '--virtual-time-budget=3500',
+    '--dump-dom', pathToFileURL(page).href,
+  ], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'ignore'] });
+  const report = html.match(/<pre id="result" data-result="([^"]+)">([^<]*)<\/pre>/);
+  if (report?.[1] !== 'pass') throw Error(report?.[2] || 'Chromium did not finish the regression');
+  console.log(report[2]);
+} finally {
+  rmSync(fixture, { recursive: true, force: true });
+}

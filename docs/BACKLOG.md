@@ -38,6 +38,18 @@ Mixed text/image link labels, multiple images per link, arbitrary nested labels,
 parenthesized URL destinations and nested containers remain unsupported.
 Do not broaden these implicitly while fixing unrelated escaping or boundaries.
 
+## P2 — Preview freshness while editing (review candidate)
+
+Editing the Markdown now dismisses a preview of the previous text, including
+when an older request is still in flight. Reopen the preview to render the
+current text; switching languages does not move the viewport when a response
+arrives for a hidden translation. Preview still does not save or publish.
+
+Local regression: `node tests/admin-preview-browser.mjs` (Chromium; set
+`CHROMIUM` if needed). Delayed responses are controlled in the browser fixture;
+the authenticated PHP markup and actual preview endpoint are covered by
+`python3 tests/security-http.py`.
+
 ## Integrated review history
 
 The combined Markdown changes were merged in PR #13, including list starts
