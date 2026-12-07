@@ -88,6 +88,13 @@ $_SERVER['SCRIPT_NAME']='/index.php';require __DIR__.'/site/index.php';
         _,body,_=get_text('/admin/',{'action':'login','csrf':csrf,'password':password})
         expect('I tuoi articoli' in body and [c.value for c in jar]!=before_cookie,'login succeeds and rotates session ID')
         csrf=field(body,'csrf')
+        status,editor,_=get_text('/admin/?page=edit')
+        expect(status==200 and all(
+            f'data-preview="{lang}" aria-controls="preview-{lang}" aria-expanded="false"' in editor
+            and f'role="status" data-preview-status="{lang}"' in editor
+            and f'id="preview-{lang}" data-preview-panel="{lang}" hidden' in editor
+            for lang in ('it', 'en')
+        ), 'editor binds each language button to its own preview and status')
         for fields in [dict(action='save',id='bad',translation='bad'),dict(action='preview',**{'body[]':'bad'}),dict(action='password',**{'current_password[]':'bad'})]:
             status,response,_=get_text('/admin/?page=settings',dict(fields,csrf=csrf))
             expect(status==422 and 'Fatal error' not in response and 'Warning:' not in response,'malformed authenticated form fails without PHP diagnostics')

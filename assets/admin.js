@@ -32,31 +32,66 @@
     const area = $('#body-' + language); if (!area) return;
     const start = area.selectionStart, end = area.selectionEnd;
     const selected = area.value.slice(start, end);
-    area.setRangeText(before + selected + after, start, end, 'end'); area.focus(); markDirty();
+    area.setRangeText(before + selected + after, start, end, 'end');
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+    area.focus();
   }
   $$('[data-format]').forEach(button => button.addEventListener('click', () => {
     const format = button.dataset.format;
     const pair = { bold: ['**', '**'], italic: ['*', '*'], heading: ['\n## ', ''], link: ['[', '](https://example.com)'] }[format];
     insert(button.dataset.language, pair[0], pair[1]);
   }));
-  async function request(form) {
+  async function request(form, signal) {
     form.set('csrf', document.body.dataset.csrf);
-    const response = await fetch(document.body.dataset.endpoint, { method: 'POST', body: form, credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
+    const response = await fetch(document.body.dataset.endpoint, { method: 'POST', body: form, credentials: 'same-origin', headers: { 'Accept': 'application/json' }, signal });
     let payload;
     try { payload = await response.json(); } catch (_) { throw new Error(text('Risposta non valida. Controlla dimensione foto e sessione.', 'Invalid response. Check photo size and your session.')); }
     if (!response.ok || payload.error) throw new Error(payload.error || text('Operazione non riuscita.', 'Operation failed.'));
     return payload;
   }
-  $$('[data-preview]').forEach(button => button.addEventListener('click', async () => {
+  $$('[data-preview]').forEach(button => {
     const language = button.dataset.preview, panel = $('[data-preview-panel="' + language + '"]');
-    if (!panel.hidden) { panel.hidden = true; return; }
-    button.disabled = true;
-    try {
-      const form = new FormData(); form.set('action', 'preview'); form.set('body', $('#body-' + language).value);
-      const result = await request(form); panel.innerHTML = result.html; panel.hidden = false; panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    } catch (error) { panel.textContent = error.message; panel.hidden = false; }
-    finally { button.disabled = false; }
-  }));
+    const area = $('#body-' + language), status = $('[data-preview-status="' + language + '"]');
+    const openLabel = button.textContent;
+    const stale = text('Testo modificato. Riapri l’anteprima per aggiornarla.', 'Text changed. Reopen the preview to refresh it.');
+    let pending = null;
+    function close(notice = '') {
+      const previous = pending;
+      pending = null;
+      previous?.abort();
+      panel.hidden = true;
+      panel.replaceChildren();
+      panel.removeAttribute('aria-busy');
+      button.setAttribute('aria-expanded', 'false');
+      button.textContent = openLabel;
+      status.textContent = notice;
+    }
+    area.addEventListener('input', () => { if (!panel.hidden) close(stale); });
+    button.addEventListener('click', async () => {
+      if (!panel.hidden) { close(); return; }
+      const controller = new AbortController();
+      const snapshot = area.value;
+      pending = controller;
+      panel.hidden = false;
+      panel.setAttribute('aria-busy', 'true');
+      button.setAttribute('aria-expanded', 'true');
+      button.textContent = text('Chiudi anteprima', 'Close preview');
+      status.textContent = text('Generazione anteprima…', 'Generating preview…');
+      try {
+        const form = new FormData(); form.set('action', 'preview'); form.set('body', snapshot);
+        const result = await request(form, controller.signal);
+        if (pending !== controller) return;
+        if (area.value !== snapshot) { close(stale); return; }
+        panel.innerHTML = result.html;
+        panel.removeAttribute('aria-busy');
+        status.textContent = '';
+        pending = null;
+        if (!panel.closest('[data-panel]')?.hidden) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (error) {
+        if (pending === controller) close(error.message);
+      }
+    });
+  });
   $('[data-search]')?.addEventListener('input', event => { const term = event.target.value.toLocaleLowerCase(); $$('[data-search-row]').forEach(row => { row.hidden = !row.textContent.toLocaleLowerCase().includes(term); }); });
   const dialog = $('#media-dialog');
   let mediaTarget = 'library', coverMode = false;
