@@ -38,8 +38,8 @@ try {
     Element.prototype.scrollIntoView = function () { scrolled.push(this.id); };
     // Deliberately ignore abort in the transport: a late response must still
     // be harmless if it was already in flight or had begun decoding.
-    window.fetch = (url, args) => new Promise(resolve => {
-      requests.push({url, args, complete(html, ok = true) {
+    window.fetch = (url, args) => new Promise((resolve, reject) => {
+      requests.push({url, args, fail(message) { reject(new Error(message)); }, complete(html, ok = true) {
         resolve({ok, json: async () => ok ? {html} : {error:html}});
       }});
     });
@@ -99,6 +99,34 @@ try {
       check(!panel('en').hidden && panel('en').textContent === 'English' && panel('it').textContent === 'Italian', 'retry succeeds without changing the other language');
       button('en').click();
       check(panel('en').hidden && panel('en').textContent === '' && status('en').textContent === '', 'closing a finished preview leaves no stale content');
+      // An obsolete failure must not close a newer in-flight preview.
+      button('en').click();
+      edit('en', 'Current English');
+      button('en').click();
+      requests[6].fail('Obsolete transport error');
+      await tick();
+      check(!panel('en').hidden && panel('en').getAttribute('aria-busy') === 'true'
+        && status('en').textContent.includes('Generazione'), 'obsolete transport failures leave the newer request loading');
+      requests[7].complete('<p>Current English</p>');
+      await tick();
+      check(panel('en').textContent === 'Current English' && status('en').textContent === '',
+        'newer request succeeds after obsolete transport failure');
+      button('en').click();
+      button('en').click();
+      edit('en', 'Edited after request');
+      requests[8].complete('Obsolete endpoint error', false);
+      await tick();
+      check(panel('en').hidden && status('en').textContent.includes('Riapri')
+        && !panel('en').hasAttribute('aria-busy'), 'obsolete endpoint failures preserve the stale-preview notice');
+
+      // A programmatic value change without an input event is guarded too.
+      button('en').click();
+      body('en').value = 'Programmatically changed';
+      requests[9].complete('<p>Outdated programmatic snapshot</p>');
+      await tick();
+      check(panel('en').hidden && panel('en').textContent === ''
+        && status('en').textContent.includes('Riapri'), 'snapshot guard rejects changes without an input event');
+      check(panel('it').textContent === 'Italian', 'race handling preserves the other translation');
       result.textContent = count + ' browser checks passed';
       result.dataset.result = 'pass';
     })().catch(error => {
