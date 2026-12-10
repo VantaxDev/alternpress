@@ -52,6 +52,9 @@ textarea changes without input events; no runtime behavior is changed by those
 additional assertions. The authenticated PHP markup and actual preview endpoint are covered by
 `python3 tests/security-http.py`.
 
+Review reproduction, the exact 17-assertion browser inventory, HTTP boundaries
+and remaining manual/CI gaps: [editor preview review](editor-preview-review.md).
+
 ## Integrated review history
 
 The combined Markdown changes were merged in PR #13, including list starts
