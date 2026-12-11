@@ -39,7 +39,12 @@ try {
     // Deliberately ignore abort in the transport: a late response must still
     // be harmless if it was already in flight or had begun decoding.
     window.fetch = (url, args) => new Promise((resolve, reject) => {
-      requests.push({url, args, fail(message) { reject(new Error(message)); }, complete(html, ok = true) {
+      requests.push({url, args, deferJson() {
+        let deliver, fail;
+        const decoded = new Promise((resolve, reject) => { deliver = resolve; fail = reject; });
+        resolve({ok:true, json:() => decoded});
+        return {complete(html) { deliver({html}); }, fail() { fail(Error('Malformed JSON')); }};
+      }, fail(message) { reject(new Error(message)); }, complete(html, ok = true) {
         resolve({ok, json: async () => ok ? {html} : {error:html}});
       }});
     });
@@ -127,6 +132,41 @@ try {
       check(panel('en').hidden && panel('en').textContent === ''
         && status('en').textContent.includes('Riapri'), 'snapshot guard rejects changes without an input event');
       check(panel('it').textContent === 'Italian', 'race handling preserves the other translation');
+      // Fetch may resolve before decoding finishes; abort alone cannot guard this gap.
+      button('en').click();
+      const obsoleteJson = requests[10].deferJson();
+      await tick();
+      edit('en', 'Draft during decoding');
+      button('en').click();
+      requests[11].complete('<p>Decoded current draft</p>');
+      await tick();
+      obsoleteJson.complete('<p>Obsolete decoded draft</p>');
+      await tick();
+      check(panel('en').textContent === 'Decoded current draft' && status('en').textContent === ''
+        && !panel('en').hasAttribute('aria-busy'), 'late JSON success cannot replace a newer completed preview');
+
+      button('en').click();
+      button('en').click();
+      const closedJson = requests[12].deferJson();
+      await tick();
+      button('en').click();
+      closedJson.fail();
+      await tick();
+      check(panel('en').hidden && panel('en').textContent === '' && status('en').textContent === ''
+        && button('en').getAttribute('aria-expanded') === 'false', 'late JSON failure after closing stays silent');
+
+      button('en').click();
+      const invalidJson = requests[13].deferJson();
+      await tick();
+      invalidJson.fail();
+      await tick();
+      check(panel('en').hidden && status('en').textContent.includes('Risposta non valida')
+        && !panel('en').hasAttribute('aria-busy'), 'current JSON failure announces an error and clears loading');
+      button('en').click();
+      requests[14].complete('<p>Recovered after invalid JSON</p>');
+      await tick();
+      check(panel('en').textContent === 'Recovered after invalid JSON' && status('en').textContent === ''
+        && panel('it').textContent === 'Italian', 'retry after JSON failure preserves the other translation');
       result.textContent = count + ' browser checks passed';
       result.dataset.result = 'pass';
     })().catch(error => {

@@ -28,7 +28,7 @@ php -l admin/index.php
 git diff --check
 ```
 
-Expected fixture totals at this source: **17 browser assertions** and **35 HTTP
+Expected fixture totals at this source: **21 browser assertions** and **35 HTTP
 security assertions**. The latter is a broader security script, not 35 preview
 assertions. A nonzero exit or missing browser pass marker is a failure; the
 browser runner has a 30-second process timeout and a virtual-time budget.
@@ -59,6 +59,14 @@ transport abort behavior.
 16. A silent programmatic textarea change rejects the old snapshot even without
     an input event.
 17. Race handling leaves the other translation's rendered content intact.
+
+18. Late JSON decoding success cannot replace a newer completed preview.
+19. Late JSON decoding failure after closing leaves the panel closed and silent.
+20. A current JSON decoding failure announces an error and clears loading.
+21. Retrying that failure succeeds without disturbing the other translation.
+
+The decoding cases use a separately controlled JSON promise after fetch resolves;
+they cover the response-body phase independently of transport cancellation.
 
 ## HTTP boundary and limitations
 
