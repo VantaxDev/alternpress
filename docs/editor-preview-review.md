@@ -3,7 +3,8 @@
 ## Scope and lineage
 
 This guide describes the PR #33 preview-freshness candidate and the additional
-race assertions on local test commit `3e1bf1a` (based on `3853a9c`). Neither
+race assertions on local test commit `3e1bf1a` (based on `3853a9c`), decoding
+coverage from `0585d5b`, and the subsequent language-isolation checks. No
 candidate is integrated in main merely because these checks pass. Preserve the
 separate review branches; this guide changes no runtime behavior.
 
@@ -28,7 +29,7 @@ php -l admin/index.php
 git diff --check
 ```
 
-Expected fixture totals at this source: **21 browser assertions** and **35 HTTP
+Expected fixture totals at this source: **25 browser assertions** and **35 HTTP
 security assertions**. The latter is a broader security script, not 35 preview
 assertions. A nonzero exit or missing browser pass marker is a failure; the
 browser runner has a 30-second process timeout and a virtual-time budget.
@@ -64,6 +65,14 @@ transport abort behavior.
 19. Late JSON decoding failure after closing leaves the panel closed and silent.
 20. A current JSON decoding failure announces an error and clears loading.
 21. Retrying that failure succeeds without disturbing the other translation.
+
+22. Editing a hidden translation leaves the active translation request pending.
+23. Its response preserves the hidden translation's stale-preview notice.
+24. Reopening the hidden translation sends its own current draft.
+25. Refreshing it preserves the other completed preview.
+
+The language-isolation cases exercise independent per-language request ownership
+while one translation is edited in the background.
 
 The decoding cases use a separately controlled JSON promise after fetch resolves;
 they cover the response-body phase independently of transport cancellation.

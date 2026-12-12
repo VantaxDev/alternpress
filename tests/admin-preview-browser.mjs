@@ -167,6 +167,27 @@ try {
       await tick();
       check(panel('en').textContent === 'Recovered after invalid JSON' && status('en').textContent === ''
         && panel('it').textContent === 'Italian', 'retry after JSON failure preserves the other translation');
+      // Editing the hidden translation must not cancel the active language.
+      button('en').click();
+      button('en').click();
+      edit('it', 'Updated hidden Italian');
+      check(panel('it').hidden && status('it').textContent.includes('Riapri')
+        && !requests[15].args.signal.aborted && panel('en').getAttribute('aria-busy') === 'true',
+        'editing a hidden translation leaves the active request pending');
+      requests[15].complete('<p>English after Italian edit</p>');
+      await tick();
+      check(panel('en').textContent === 'English after Italian edit' && status('en').textContent === ''
+        && panel('it').hidden && status('it').textContent.includes('Riapri'),
+        'active response preserves the other translation stale notice');
+      select('tab', 'it').click();
+      button('it').click();
+      check(requests[16].args.body.get('body') === 'Updated hidden Italian'
+        && !requests[15].args.signal.aborted, 'reopening the other translation uses its own current draft');
+      requests[16].complete('<p>Updated Italian</p>');
+      await tick();
+      check(panel('it').textContent === 'Updated Italian' && status('it').textContent === ''
+        && panel('en').textContent === 'English after Italian edit',
+        'refreshing the other translation preserves the completed active preview');
       result.textContent = count + ' browser checks passed';
       result.dataset.result = 'pass';
     })().catch(error => {
