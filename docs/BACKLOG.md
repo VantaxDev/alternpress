@@ -49,10 +49,10 @@ Local regression: `node tests/admin-preview-browser.mjs` (Chromium; set
 `CHROMIUM` if needed). Delayed responses are controlled in the browser fixture;
 The fixture also checks obsolete transport/endpoint failures and programmatic
 textarea changes without input events; no runtime behavior is changed by those
-additional assertions. Deferred JSON success/failure, retry and hidden-translation edit isolation are also covered. The authenticated PHP markup and actual preview endpoint are covered by
+additional assertions. Deferred JSON success/failure, retry, hidden-translation edit isolation and close/reopen with identical snapshots are also covered. The authenticated PHP markup and actual preview endpoint are covered by
 `python3 tests/security-http.py`.
 
-Review reproduction, the exact 25-assertion browser inventory, HTTP boundaries
+Review reproduction, the exact 28-assertion browser inventory, HTTP boundaries
 and remaining manual/CI gaps: [editor preview review](editor-preview-review.md).
 
 ## Integrated review history

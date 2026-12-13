@@ -188,6 +188,30 @@ try {
       check(panel('it').textContent === 'Updated Italian' && status('it').textContent === ''
         && panel('en').textContent === 'English after Italian edit',
         'refreshing the other translation preserves the completed active preview');
+      // Identical text still belongs to different requests after close/reopen.
+      button('it').click();
+      button('it').click();
+      const closedSameText = requests[17].deferJson();
+      await tick();
+      button('it').click();
+      button('it').click();
+      scrolled.length = 0;
+      closedSameText.complete('<p>Closed identical snapshot</p>');
+      await tick();
+      check(requests[17].args.signal.aborted && !requests[18].args.signal.aborted
+        && requests[17].args.body.get('body') === requests[18].args.body.get('body')
+        && !panel('it').hidden && panel('it').getAttribute('aria-busy') === 'true'
+        && status('it').textContent.includes('Generazione') && panel('it').textContent === '',
+        'closed identical snapshot cannot complete a reopened pending preview');
+      check(scrolled.length === 0 && button('it').getAttribute('aria-expanded') === 'true',
+        'obsolete identical snapshot neither scrolls nor collapses the reopened preview');
+      requests[18].complete('<p>Reopened identical snapshot</p>');
+      await tick();
+      check(panel('it').textContent === 'Reopened identical snapshot'
+        && !panel('it').hasAttribute('aria-busy') && status('it').textContent === ''
+        && scrolled.length === 1 && scrolled[0] === 'preview-it'
+        && panel('en').textContent === 'English after Italian edit',
+        'reopened request completes once and preserves the other translation');
       result.textContent = count + ' browser checks passed';
       result.dataset.result = 'pass';
     })().catch(error => {

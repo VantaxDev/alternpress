@@ -29,7 +29,7 @@ php -l admin/index.php
 git diff --check
 ```
 
-Expected fixture totals at this source: **25 browser assertions** and **35 HTTP
+Expected fixture totals at this source: **28 browser assertions** and **35 HTTP
 security assertions**. The latter is a broader security script, not 35 preview
 assertions. A nonzero exit or missing browser pass marker is a failure; the
 browser runner has a 30-second process timeout and a virtual-time budget.
@@ -70,6 +70,14 @@ transport abort behavior.
 23. Its response preserves the hidden translation's stale-preview notice.
 24. Reopening the hidden translation sends its own current draft.
 25. Refreshing it preserves the other completed preview.
+
+26. Closing and reopening with identical text rejects an old decoded response
+    while the replacement request is still loading.
+27. That obsolete response neither scrolls nor collapses the reopened preview.
+28. The replacement completes, scrolls once and preserves the other translation.
+
+The close/reopen case deliberately keeps the snapshot unchanged to verify request
+identity independently of text comparison.
 
 The language-isolation cases exercise independent per-language request ownership
 while one translation is edited in the background.
