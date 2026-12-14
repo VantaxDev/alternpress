@@ -212,6 +212,31 @@ try {
         && scrolled.length === 1 && scrolled[0] === 'preview-it'
         && panel('en').textContent === 'English after Italian edit',
         'reopened request completes once and preserves the other translation');
+      // A stale decoding failure must not clear a replacement with identical text.
+      button('it').click();
+      button('it').click();
+      const failedSameText = requests[19].deferJson();
+      await tick();
+      button('it').click();
+      button('it').click();
+      scrolled.length = 0;
+      failedSameText.fail();
+      await tick();
+      check(requests[19].args.signal.aborted && !requests[20].args.signal.aborted
+        && requests[19].args.body.get('body') === requests[20].args.body.get('body')
+        && !panel('it').hidden && panel('it').getAttribute('aria-busy') === 'true'
+        && status('it').textContent.includes('Generazione'),
+        'obsolete identical snapshot JSON failure leaves replacement loading');
+      check(panel('it').textContent === '' && scrolled.length === 0
+        && button('it').getAttribute('aria-expanded') === 'true'
+        && panel('en').textContent === 'English after Italian edit',
+        'obsolete identical snapshot failure neither scrolls nor disturbs either translation');
+      requests[20].complete('<p>Recovered replacement snapshot</p>');
+      await tick();
+      check(panel('it').textContent === 'Recovered replacement snapshot'
+        && !panel('it').hasAttribute('aria-busy') && status('it').textContent === ''
+        && scrolled.length === 1 && scrolled[0] === 'preview-it',
+        'replacement succeeds after an obsolete identical snapshot decoding failure');
       result.textContent = count + ' browser checks passed';
       result.dataset.result = 'pass';
     })().catch(error => {
