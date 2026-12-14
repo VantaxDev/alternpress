@@ -22,9 +22,18 @@
   tabs.forEach((tab, index) => {
     tab.addEventListener('click', () => showTab(tab.dataset.tab));
     tab.addEventListener('keydown', event => {
-      if (['ArrowLeft', 'ArrowRight'].includes(event.key)) {
-        event.preventDefault(); const next = tabs[(index + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]; showTab(next.dataset.tab); next.focus();
+      let nextIndex;
+      switch (event.key) {
+        case 'Home': nextIndex = 0; break;
+        case 'End': nextIndex = tabs.length - 1; break;
+        case 'ArrowRight': nextIndex = (index + 1) % tabs.length; break;
+        case 'ArrowLeft': nextIndex = (index + tabs.length - 1) % tabs.length; break;
+        default: return;
       }
+      event.preventDefault();
+      const next = tabs[nextIndex];
+      showTab(next.dataset.tab);
+      next.focus();
     });
   });
   if (tabs.length) showTab(tabs.find(tab => tab.dataset.tab === document.body.dataset.ui)?.dataset.tab || tabs[0].dataset.tab);
