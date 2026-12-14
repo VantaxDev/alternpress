@@ -46,3 +46,17 @@ prior MIT notices retained. PR #15 integrated the table/fence boundary.
 Preserve those histories and do not reapply stale alternative implementations.
 The table/block follow-up is included with the combined feature integration;
 the remaining P3 limits above are deliberate, not undelivered ready code.
+
+## P2 — Language tabs: direct keyboard navigation (review candidate)
+
+Home and End now activate and focus the first/last language respectively,
+complementing the existing wrapping Left/Right arrows. Exactly one tab remains
+in the tab sequence; selected ARIA state and visible panel stay aligned. Editing
+and saving are unchanged. Independent main-based fix; preview freshness PR33
+and Dec14 test-only lineage are not included.
+
+Regression: `TMPDIR=/tmp node tests/admin-tabs-browser.mjs` (existing Chromium,
+optional CHROMIUM binary override). Offline synthetic DOM keyboard events in a
+real browser cover 1/2/3 tabs; hardware keyboard and screen-reader testing remain
+manual. Further editor accessibility review remains open (media picker and
+upload announcements); no full accessibility conformance claim.
