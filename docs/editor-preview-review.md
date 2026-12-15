@@ -29,7 +29,7 @@ php -l admin/index.php
 git diff --check
 ```
 
-Expected fixture totals at this source: **31 browser assertions** and **35 HTTP
+Expected fixture totals at this source: **35 browser assertions** and **35 HTTP
 security assertions**. The latter is a broader security script, not 35 preview
 assertions. A nonzero exit or missing browser pass marker is a failure; the
 browser runner has a 30-second process timeout and a virtual-time budget.
@@ -80,6 +80,11 @@ transport abort behavior.
     replacement request loading, without aborting it.
 30. That failure neither scrolls nor disturbs either translation.
 31. The replacement succeeds and scrolls once after the obsolete failure.
+
+32. An empty draft sends an explicit empty body and exposes loading.
+33. Empty HTML completes successfully, leaving an open, non-busy empty panel.
+34. Closing that empty preview does not send another render request.
+35. A subsequent edit renders fresh text and preserves the other translation.
 
 The close/reopen case deliberately keeps the snapshot unchanged to verify request
 identity independently of text comparison.

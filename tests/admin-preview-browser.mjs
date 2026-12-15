@@ -237,6 +237,35 @@ try {
         && !panel('it').hasAttribute('aria-busy') && status('it').textContent === ''
         && scrolled.length === 1 && scrolled[0] === 'preview-it',
         'replacement succeeds after an obsolete identical snapshot decoding failure');
+      // An empty draft is valid: an empty rendered result is not a request error.
+      edit('it', '');
+      const emptyRequest = requests.length;
+      button('it').click();
+      check(requests.length === emptyRequest + 1
+        && requests[emptyRequest].args.body.get('body') === ''
+        && panel('it').getAttribute('aria-busy') === 'true',
+        'empty draft sends an explicit empty body and enters loading');
+      scrolled.length = 0;
+      requests[emptyRequest].complete('');
+      await tick();
+      check(!panel('it').hidden && panel('it').innerHTML === ''
+        && !panel('it').hasAttribute('aria-busy') && status('it').textContent === ''
+        && button('it').getAttribute('aria-expanded') === 'true'
+        && scrolled.length === 1 && scrolled[0] === 'preview-it',
+        'empty HTML is a completed open preview rather than an error');
+      button('it').click();
+      check(panel('it').hidden && button('it').getAttribute('aria-expanded') === 'false'
+        && requests.length === emptyRequest + 1 && status('it').textContent === '',
+        'closing an empty completed preview does not request another render');
+      edit('it', 'Text after empty preview');
+      button('it').click();
+      requests[emptyRequest + 1].complete('<p>Text after empty preview</p>');
+      await tick();
+      check(panel('it').textContent === 'Text after empty preview'
+        && requests[emptyRequest + 1].args.body.get('body') === 'Text after empty preview'
+        && status('it').textContent === '' && !panel('it').hasAttribute('aria-busy')
+        && panel('en').textContent === 'English after Italian edit',
+        'editing after an empty preview renders fresh text without disturbing the other language');
       result.textContent = count + ' browser checks passed';
       result.dataset.result = 'pass';
     })().catch(error => {
