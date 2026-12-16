@@ -47,8 +47,13 @@ arrives for a hidden translation. Preview still does not save or publish.
 
 Local regression: `node tests/admin-preview-browser.mjs` (Chromium; set
 `CHROMIUM` if needed). Delayed responses are controlled in the browser fixture;
-the authenticated PHP markup and actual preview endpoint are covered by
+The fixture also checks obsolete transport/endpoint failures and programmatic
+textarea changes without input events; no runtime behavior is changed by those
+additional assertions. Deferred JSON success/failure, retry, hidden-translation edit isolation and close/reopen with identical snapshots (late JSON success and failure) are also covered. Empty drafts, successful empty HTML, closing and subsequent editing are also covered. The authenticated PHP markup and actual preview endpoint are covered by
 `python3 tests/security-http.py`.
+
+Review reproduction, the exact 35-assertion browser inventory, HTTP boundaries
+and remaining manual/CI gaps: [editor preview review](editor-preview-review.md).
 
 ## Integrated review history
 
